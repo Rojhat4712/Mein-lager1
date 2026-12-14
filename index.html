@@ -121,6 +121,16 @@
   .menu-item { display: block; width: 100%; text-align: left; background: var(--card); border: 0; color: var(--text);
     padding: 16px; border-radius: 14px; margin-bottom: 8px; font-size: 16px; cursor: pointer; }
   .menu-item small { display: block; color: var(--muted); margin-top: 2px; }
+  .resv { background: var(--card); border-radius: 14px; padding: 12px; margin-top: 8px; border-left: 4px solid #d97706; }
+  .resv .rt { display: flex; justify-content: space-between; gap: 8px; }
+  .resv .ra { display: flex; gap: 8px; margin-top: 10px; }
+  .resv .ra button { flex: 1; padding: 10px; border-radius: 10px; border: 0; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .ra .sold { background: #16a34a; color: #fff; }
+  .ra .cancel { background: var(--bg); color: var(--text); }
+  .badge.res { background: #ffedd5; color: #9a3412; }
+  .res-btn { width: 100%; margin-top: 10px; padding: 13px; border-radius: 14px; border: 1px solid #d97706;
+    background: transparent; color: #d97706; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .sec { font-size: 13px; color: var(--muted); margin: 18px 0 2px; text-transform: uppercase; letter-spacing: .5px; }
   .filters { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; }
   .filters .chip.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 </style>
@@ -142,6 +152,7 @@
     <button class="chip active" data-f="all">Alle</button>
     <button class="chip" data-f="low">Wenig Bestand</button>
     <button class="chip" data-f="out">Ausverkauft</button>
+    <button class="chip" data-f="res">Reserviert</button>
   </div>
 </header>
 
@@ -195,6 +206,30 @@
   <div id="detailBody"></div>
 </section>
 
+<!-- Reservieren -->
+<section class="sheet" id="resSheet">
+  <div class="sheet-head">
+    <button class="link" id="resCancel">Abbrechen</button>
+    <h2>Reservieren</h2>
+    <button class="link strong" id="resSave">Sichern</button>
+  </div>
+  <label class="lbl">Variante</label>
+  <select id="rVariant"></select>
+  <label class="lbl">Für wen?</label>
+  <input id="rName" placeholder="Name oder Telefonnummer">
+  <label class="lbl">Anzahl</label>
+  <div class="vrow" style="margin-top:0;justify-content:space-between">
+    <span class="muted" id="rFree"></span>
+    <div class="stepper">
+      <button id="rMinus" aria-label="weniger">−</button>
+      <span class="n" id="rCount">1</span>
+      <button id="rPlus" aria-label="mehr">+</button>
+    </div>
+  </div>
+  <label class="lbl">Notiz (optional)</label>
+  <input id="rNote" placeholder="z. B. holt Samstag ab, schon bezahlt">
+</section>
+
 <!-- Menü -->
 <section class="sheet" id="menuSheet">
   <div class="sheet-head">
@@ -243,6 +278,9 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const euro = n => (Number(n) || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const qty = p => p.variants.reduce((a, v) => a + (Number(v.qty) || 0), 0);
+const resList = p => p.reservations || (p.reservations = []);
+const reservedOf = (p, vid) => resList(p).filter(r => r.variantId === vid).reduce((a, r) => a + r.count, 0);
+const reservedAll = p => resList(p).reduce((a, r) => a + r.count, 0);
 
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
@@ -253,10 +291,11 @@ function toast(msg) {
 function render() {
   const q = $('#search').value.trim().toLowerCase();
   let list = products.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
-  if (q) list = list.filter(p => [p.name, p.category, p.note, ...p.variants.flatMap(v => [v.colorName, v.size])]
+  if (q) list = list.filter(p => [p.name, p.category, p.note, ...p.variants.flatMap(v => [v.colorName, v.size]), ...resList(p).map(r => r.name)]
     .join(' ').toLowerCase().includes(q));
   if (filter === 'low') list = list.filter(p => { const n = qty(p); return n > 0 && n <= lowLimit; });
   if (filter === 'out') list = list.filter(p => qty(p) === 0);
+  if (filter === 'res') list = list.filter(p => reservedAll(p) > 0);
 
   $('#grid').innerHTML = list.map(p => {
     const n = qty(p);
@@ -267,6 +306,7 @@ function render() {
       <div class="info">
         <div class="name">${esc(p.name) || 'Ohne Namen'}</div>
         <div class="row"><span class="price">${euro(p.price)}</span><span class="badge ${cls}">${n} Stk.</span></div>
+        ${reservedAll(p) ? `<div class="row"><span></span><span class="badge res">🔖 ${reservedAll(p)} reserviert</span></div>` : ''}
         <div class="dots">${colors.map(c => `<span class="dot" style="background:${esc(c)}"></span>`).join('')}</div>
       </div></div>`;
   }).join('');
@@ -299,14 +339,38 @@ function openDetail(id) {
     ${p.variants.length ? p.variants.map((v, i) => `
       <div class="vrow">
         <span class="sw" style="background:${esc(v.color)}"></span>
-        <div class="vt"><b>${esc(v.colorName || 'Farbe')}</b><span class="muted">${esc(v.size || '–')}</span></div>
+        <div class="vt"><b>${esc(v.colorName || 'Farbe')}</b><span class="muted">${esc(v.size || '–')}${reservedOf(p, v.id) ? ` · <span style="color:#d97706">${reservedOf(p, v.id)} reserviert</span>` : ''}</span></div>
         <div class="stepper">
           <button data-step="-1" data-i="${i}" aria-label="weniger">−</button>
           <span class="n ${v.qty == 0 ? 'zero' : ''}">${v.qty}</span>
           <button data-step="1" data-i="${i}" aria-label="mehr">+</button>
         </div>
       </div>`).join('') : '<p class="muted">Keine Varianten. Tippe auf Bearbeiten.</p>'}
-    <div class="total-line"><span>Gesamt</span><b>${n} Stk. · ${euro(n * (Number(p.price) || 0))}</b></div>`;
+    ${p.variants.length ? '<button class="res-btn" id="resOpen">🔖 Reservieren</button>' : ''}
+    ${resList(p).length ? '<div class="sec">Reservierungen</div>' + resList(p).map(r => {
+      const v = p.variants.find(x => x.id === r.variantId) || {};
+      return `<div class="resv">
+        <div class="rt"><b>${esc(r.name)}</b><b>${r.count} Stk.</b></div>
+        <div class="muted">${esc(v.colorName || '')} ${esc(v.size || '')} · ${new Date(r.date).toLocaleDateString('de-DE')}${r.note ? ' · ' + esc(r.note) : ''}</div>
+        <div class="ra"><button class="sold" data-sold="${r.id}">✓ Verkauft</button><button class="cancel" data-cancel="${r.id}">Stornieren</button></div>
+      </div>`; }).join('') : ''}
+    <div class="total-line"><span>Gesamt</span><b>${n} Stk. · ${euro(n * (Number(p.price) || 0))}</b></div>
+    ${reservedAll(p) ? `<div class="total-line" style="border:0;padding-top:0"><span>Davon frei</span><b>${n - reservedAll(p)} Stk.</b></div>` : ''}`;
+  $('#resOpen') && ($('#resOpen').onclick = () => openReserve(p));
+  $('#detailBody').querySelectorAll('[data-sold]').forEach(b => b.onclick = async () => {
+    const r = resList(p).find(x => x.id === b.dataset.sold);
+    const v = p.variants.find(x => x.id === r.variantId);
+    if (!confirm(`${r.count} Stk. an ${r.name} verkauft? Der Bestand wird um ${r.count} verringert.`)) return;
+    if (v) v.qty = Math.max(0, (Number(v.qty) || 0) - r.count);
+    p.reservations = resList(p).filter(x => x !== r); p.updated = Date.now();
+    await put(p); openDetail(id); render(); toast('Als verkauft gebucht');
+  });
+  $('#detailBody').querySelectorAll('[data-cancel]').forEach(b => b.onclick = async () => {
+    const r = resList(p).find(x => x.id === b.dataset.cancel);
+    if (!confirm(`Reservierung von ${r.name} stornieren?`)) return;
+    p.reservations = resList(p).filter(x => x !== r); p.updated = Date.now();
+    await put(p); openDetail(id); render(); toast('Storniert');
+  });
   $('#detailBody').querySelectorAll('[data-step]').forEach(b => b.onclick = async () => {
     const v = p.variants[b.dataset.i];
     v.qty = Math.max(0, (Number(v.qty) || 0) + Number(b.dataset.step));
@@ -397,6 +461,7 @@ $('#saveBtn').onclick = async () => {
   editing.category = $('#fCat').value.trim();
   editing.note = $('#fNote').value.trim();
   if (!editing.name) { toast('Bitte einen Namen eingeben'); $('#fName').focus(); return; }
+  editing.reservations = resList(editing).filter(r => editing.variants.some(v => v.id === r.variantId));
   editing.updated = Date.now();
   await put(editing);
   const i = products.findIndex(p => p.id === editing.id);
@@ -409,6 +474,38 @@ $('#deleteBtn').onclick = async () => {
   await del(editing.id);
   products = products.filter(p => p.id !== editing.id);
   detailId = null; closeSheets(); render(); toast('Gelöscht');
+};
+
+/* ---------- Reservieren ---------- */
+let resProduct = null, resCount = 1;
+function freeOf(p, vid) { const v = p.variants.find(x => x.id === vid); return Math.max(0, (Number(v?.qty) || 0) - reservedOf(p, vid)); }
+function openReserve(p) {
+  resProduct = p; resCount = 1;
+  $('#rVariant').innerHTML = p.variants.map(v => `<option value="${v.id}">${esc(v.colorName || 'Farbe')} ${esc(v.size || '')} (${freeOf(p, v.id)} frei)</option>`).join('');
+  const firstFree = p.variants.find(v => freeOf(p, v.id) > 0); if (firstFree) $('#rVariant').value = firstFree.id;
+  $('#rName').value = ''; $('#rNote').value = '';
+  updRes();
+  $('#detailSheet').classList.remove('open'); openSheet('#resSheet');
+}
+function updRes() {
+  const free = freeOf(resProduct, $('#rVariant').value);
+  $('#rFree').textContent = `${free} frei`;
+  $('#rCount').textContent = resCount;
+  $('#rCount').classList.toggle('zero', resCount > free);
+}
+$('#rVariant').onchange = updRes;
+$('#rMinus').onclick = () => { resCount = Math.max(1, resCount - 1); updRes(); };
+$('#rPlus').onclick = () => { resCount++; updRes(); };
+$('#resCancel').onclick = () => { $('#resSheet').classList.remove('open'); openDetail(resProduct.id); };
+$('#resSave').onclick = async () => {
+  const name = $('#rName').value.trim();
+  if (!name) { toast('Bitte eingeben, für wen'); $('#rName').focus(); return; }
+  const vid = $('#rVariant').value;
+  if (resCount > freeOf(resProduct, vid) && !confirm('Mehr reserviert als frei ist. Trotzdem speichern?')) return;
+  resList(resProduct).push({ id: uid(), variantId: vid, name, count: resCount, note: $('#rNote').value.trim(), date: Date.now() });
+  resProduct.updated = Date.now();
+  await put(resProduct); render(); toast('Reserviert');
+  $('#resSheet').classList.remove('open'); openDetail(resProduct.id);
 };
 
 /* ---------- Oben ---------- */

@@ -1,5 +1,5 @@
 // Offline-Speicher für Mein Lager
-const CACHE = 'lager-v3';
+const CACHE = 'lager-v4';
 const FILES = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
