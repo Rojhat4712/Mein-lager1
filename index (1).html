@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mein Lager">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Mein Lager</title>
+<style>
+  :root {
+    --bg: #f5f5f7; --card: #ffffff; --text: #111827; --muted: #6b7280;
+    --line: #e5e7eb; --accent: #111827; --accent-text: #ffffff;
+    --danger: #dc2626; --ok: #16a34a; --warn: #d97706; --radius: 16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b0b0f; --card: #17171c; --text: #f3f4f6; --muted: #9ca3af;
+            --line: #2a2a31; --accent: #f3f4f6; --accent-text: #111827; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg);
+    padding: calc(14px + env(safe-area-inset-top)) 16px 10px; }
+  .top { display: flex; align-items: center; justify-content: space-between; }
+  h1 { font-size: 28px; margin: 0; letter-spacing: -0.5px; }
+  .icon-btn { border: 0; background: var(--card); color: var(--text); width: 40px; height: 40px;
+    border-radius: 12px; font-size: 18px; cursor: pointer; }
+  .stats { display: flex; gap: 8px; margin: 12px 0 10px; }
+  .stat { flex: 1; background: var(--card); border-radius: 12px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 18px; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  input, select, textarea { font: inherit; color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px; width: 100%; outline: none; }
+  input:focus, select:focus { border-color: var(--text); }
+  .search { background: var(--card); border: 0; }
+  main { padding: 4px 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+  .card { background: var(--card); border-radius: var(--radius); overflow: hidden; cursor: pointer;
+    display: flex; flex-direction: column; }
+  .thumb { aspect-ratio: 1; background: var(--line); display: flex; align-items: center;
+    justify-content: center; color: var(--muted); font-size: 32px; overflow: hidden; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card .info { padding: 10px 12px 12px; }
+  .card .name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .row { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: 14px; }
+  .price { font-weight: 600; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--line); }
+  .badge.low { background: #fef3c7; color: #92400e; }
+  .badge.out { background: #fee2e2; color: #991b1b; }
+  .dots { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); }
+  .empty { text-align: center; color: var(--muted); padding: 60px 20px; }
+  .empty div { font-size: 48px; margin-bottom: 8px; }
+  .fab { position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom));
+    background: var(--accent); color: var(--accent-text); border: 0; border-radius: 99px;
+    padding: 16px 22px; font-size: 16px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.25); cursor: pointer; }
+
+  /* Sheets */
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 20; display: none; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; background: var(--bg);
+    border-radius: 22px 22px 0 0; max-height: 94vh; overflow-y: auto; display: none;
+    padding: 0 16px calc(24px + env(safe-area-inset-bottom)); max-width: 640px; margin: 0 auto; }
+  .sheet.open, .sheet-bg.open { display: block; }
+  .sheet-head { position: sticky; top: 0; background: var(--bg); padding: 14px 0 10px;
+    display: flex; align-items: center; justify-content: space-between; z-index: 2; }
+  .sheet-head h2 { font-size: 18px; margin: 0; }
+  .link { background: none; border: 0; color: var(--text); font-size: 16px; padding: 6px; cursor: pointer; }
+  .link.strong { font-weight: 700; }
+  label.lbl { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+  .photo-pick { aspect-ratio: 4/3; border-radius: var(--radius); background: var(--card);
+    border: 2px dashed var(--line); display: flex; align-items: center; justify-content: center;
+    flex-direction: column; color: var(--muted); cursor: pointer; overflow: hidden; position: relative; }
+  .photo-pick img { width: 100%; height: 100%; object-fit: cover; }
+  .photo-pick .hint { font-size: 40px; }
+  .two { display: flex; gap: 10px; }
+  .two > * { flex: 1; }
+  .variant-edit { background: var(--card); border-radius: 14px; padding: 10px; margin-bottom: 8px;
+    display: grid; grid-template-columns: 44px 1.5fr 1fr 60px 26px; gap: 6px; align-items: center; }
+  .variant-edit input { padding: 10px; }
+  .variant-edit input[type=color] { padding: 2px; height: 44px; width: 44px; border-radius: 10px; }
+  .del { background: none; border: 0; color: var(--danger); font-size: 20px; cursor: pointer; }
+  .add-variant { width: 100%; padding: 12px; border-radius: 12px; border: 1px dashed var(--muted);
+    background: transparent; color: var(--text); font-size: 15px; cursor: pointer; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .chip { border: 1px solid var(--line); background: var(--card); color: var(--text);
+    border-radius: 99px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+  .btn { width: 100%; padding: 15px; border-radius: 14px; border: 0; font-size: 16px; font-weight: 600; cursor: pointer; }
+  .btn.primary { background: var(--accent); color: var(--accent-text); }
+  .btn.danger { background: transparent; color: var(--danger); }
+
+  /* Detail */
+  .detail-img { aspect-ratio: 1; border-radius: var(--radius); overflow: hidden; background: var(--line);
+    display: flex; align-items: center; justify-content: center; font-size: 56px; color: var(--muted); }
+  .detail-img img { width: 100%; height: 100%; object-fit: cover; }
+  .detail-title { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0 4px; }
+  .detail-title h3 { margin: 0; font-size: 22px; }
+  .detail-title .price { font-size: 20px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .vrow { background: var(--card); border-radius: 14px; padding: 12px; margin-top: 8px;
+    display: flex; align-items: center; gap: 12px; }
+  .vrow .sw { width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); flex: none; }
+  .vrow .vt { flex: 1; min-width: 0; }
+  .vrow .vt b { display: block; }
+  .stepper { display: flex; align-items: center; gap: 4px; }
+  .stepper button { width: 44px; height: 44px; border-radius: 12px; border: 0; font-size: 22px;
+    background: var(--bg); color: var(--text); cursor: pointer; font-weight: 600; }
+  .stepper button:active { transform: scale(.94); }
+  .stepper .n { min-width: 36px; text-align: center; font-size: 18px; font-weight: 700; }
+  .n.zero { color: var(--danger); }
+  .total-line { display: flex; justify-content: space-between; margin-top: 14px; padding: 12px 4px; border-top: 1px solid var(--line); }
+  .toast { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: var(--accent); color: var(--accent-text); padding: 10px 16px; border-radius: 99px;
+    font-size: 14px; z-index: 50; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .menu-item { display: block; width: 100%; text-align: left; background: var(--card); border: 0; color: var(--text);
+    padding: 16px; border-radius: 14px; margin-bottom: 8px; font-size: 16px; cursor: pointer; }
+  .menu-item small { display: block; color: var(--muted); margin-top: 2px; }
+  .resv { background: var(--card); border-radius: 14px; padding: 12px; margin-top: 8px; border-left: 4px solid #d97706; }
+  .resv .rt { display: flex; justify-content: space-between; gap: 8px; }
+  .resv .ra { display: flex; gap: 8px; margin-top: 10px; }
+  .resv .ra button { flex: 1; padding: 10px; border-radius: 10px; border: 0; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .ra .sold { background: #16a34a; color: #fff; }
+  .ra .cancel { background: var(--bg); color: var(--text); }
+  .badge.res { background: #ffedd5; color: #9a3412; }
+  .res-btn { width: 100%; margin-top: 10px; padding: 13px; border-radius: 14px; border: 1px solid #d97706;
+    background: transparent; color: #d97706; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .sec { font-size: 13px; color: var(--muted); margin: 18px 0 2px; text-transform: uppercase; letter-spacing: .5px; }
+  .warn-bar { background: #fef3c7; color: #92400e; border-radius: 12px; padding: 10px 12px; margin-top: 10px;
+    font-size: 14px; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .warn-bar button { border: 0; background: #92400e; color: #fff; border-radius: 8px; padding: 8px 10px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .filters { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; }
+  .filters .chip.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="top">
+    <h1>Mein Lager</h1>
+    <button class="icon-btn" id="menuBtn" aria-label="Menü">⋯</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="statProducts">0</b><span>Produkte</span></div>
+    <div class="stat"><b id="statPieces">0</b><span>Stück</span></div>
+    <div class="stat"><b id="statValue">0 €</b><span>Warenwert</span></div>
+  </div>
+  <div class="warn-bar" id="backupBar" style="display:none"><span id="backupText"></span><button id="backupNow">Backup</button></div>
+  <input class="search" id="search" type="search" placeholder="Suchen …">
+  <div class="filters" id="filters">
+    <button class="chip active" data-f="all">Alle</button>
+    <button class="chip" data-f="low">Wenig Bestand</button>
+    <button class="chip" data-f="out">Ausverkauft</button>
+    <button class="chip" data-f="res">Reserviert</button>
+  </div>
+</header>
+
+<main>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" style="display:none">
+    <div>📦</div>
+    <p>Noch keine Produkte.<br>Tippe unten auf <b>+ Produkt</b>.</p>
+  </div>
+</main>
+
+<button class="fab" id="addBtn">+ Produkt</button>
+
+<div class="sheet-bg" id="bg"></div>
+
+<!-- Bearbeiten / Neu -->
+<section class="sheet" id="editSheet">
+  <div class="sheet-head">
+    <button class="link" data-close>Abbrechen</button>
+    <h2 id="editTitle">Neues Produkt</h2>
+    <button class="link strong" id="saveBtn">Sichern</button>
+  </div>
+  <div class="photo-pick" id="photoPick">
+    <div class="hint">📷</div><div>Foto aufnehmen oder wählen</div>
+  </div>
+  <input type="file" id="photoInput" accept="image/*" hidden>
+  <label class="lbl">Name</label>
+  <input id="fName" placeholder="z. B. Hoodie Basic">
+  <div class="two">
+    <div><label class="lbl">Preis (€)</label><input id="fPrice" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00"></div>
+    <div><label class="lbl">Kategorie (optional)</label><input id="fCat" placeholder="z. B. Kleidung" list="catList"></div>
+  </div>
+  <datalist id="catList"></datalist>
+  <label class="lbl">Varianten (Farbe · Größe · Anzahl)</label>
+  <div id="variantList"></div>
+  <button class="add-variant" id="addVariant">+ Variante</button>
+  <div class="chips" id="sizeChips"></div>
+  <label class="lbl">Notiz (optional)</label>
+  <textarea id="fNote" rows="2" placeholder="Material, Lieferant …"></textarea>
+  <div style="height:16px"></div>
+  <button class="btn danger" id="deleteBtn" style="display:none">Produkt löschen</button>
+</section>
+
+<!-- Detail -->
+<section class="sheet" id="detailSheet">
+  <div class="sheet-head">
+    <button class="link" data-close>Fertig</button>
+    <h2></h2>
+    <button class="link strong" id="editBtn">Bearbeiten</button>
+  </div>
+  <div id="detailBody"></div>
+</section>
+
+<!-- Reservieren -->
+<section class="sheet" id="resSheet">
+  <div class="sheet-head">
+    <button class="link" id="resCancel">Abbrechen</button>
+    <h2>Reservieren</h2>
+    <button class="link strong" id="resSave">Sichern</button>
+  </div>
+  <label class="lbl">Variante</label>
+  <select id="rVariant"></select>
+  <label class="lbl">Für wen?</label>
+  <input id="rName" placeholder="Name oder Telefonnummer">
+  <label class="lbl">Anzahl</label>
+  <div class="vrow" style="margin-top:0;justify-content:space-between">
+    <span class="muted" id="rFree"></span>
+    <div class="stepper">
+      <button id="rMinus" aria-label="weniger">−</button>
+      <span class="n" id="rCount">1</span>
+      <button id="rPlus" aria-label="mehr">+</button>
+    </div>
+  </div>
+  <label class="lbl">Notiz (optional)</label>
+  <input id="rNote" placeholder="z. B. holt Samstag ab, schon bezahlt">
+</section>
+
+<!-- Menü -->
+<section class="sheet" id="menuSheet">
+  <div class="sheet-head">
+    <span></span><h2>Menü</h2><button class="link" data-close>Schließen</button>
+  </div>
+  <button class="menu-item" id="exportBtn">💾 Backup speichern<small>Alle Produkte inkl. Fotos als Datei sichern</small></button>
+  <button class="menu-item" id="importBtn">📂 Backup laden<small>Eine gespeicherte Datei wiederherstellen</small></button>
+  <input type="file" id="importInput" accept="application/json,.json" hidden>
+  <label class="lbl">Warnung bei wenig Bestand ab</label>
+  <input id="lowLimit" type="number" min="0" inputmode="numeric">
+  <p class="muted" style="margin-top:16px" id="storageInfo"></p>
+  <p class="muted">Deine Daten bleiben nur auf diesem Gerät, in diesem Browser. Mach regelmäßig ein Backup.</p>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- Speicher (IndexedDB) ---------- */
+const DB_NAME = 'lager-db', STORE = 'products';
+let db;
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: 'id' });
+    r.onsuccess = () => { db = r.result; res(); };
+    r.onerror = () => rej(r.error);
+  });
+}
+function tx(mode) { return db.transaction(STORE, mode).objectStore(STORE); }
+function getAll() { return new Promise((res, rej) => { const r = tx('readonly').getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+function put(p) { return new Promise((res, rej) => { const r = tx('readwrite').put(p); r.onsuccess = () => res(); r.onerror = () => rej(r.error); }); }
+function del(id) { return new Promise((res, rej) => { const r = tx('readwrite').delete(id); r.onsuccess = () => res(); r.onerror = () => rej(r.error); }); }
+
+/* ---------- Zustand ---------- */
+let products = [];
+let filter = 'all';
+let editing = null;     // Produkt im Formular
+let detailId = null;
+let lowLimit = Number(safeGet('lowLimit') ?? 2);
+const SIZES = ['XS','S','M','L','XL','XXL','3XL','Einheitsgröße'];
+const COLOR_NAMES = { '#000000':'Schwarz','#ffffff':'Weiß','#ef4444':'Rot','#3b82f6':'Blau','#22c55e':'Grün','#eab308':'Gelb','#9ca3af':'Grau','#a16207':'Braun','#ec4899':'Pink','#f5f5dc':'Beige' };
+
+function safeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function safeSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
+const $ = s => document.querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const euro = n => (Number(n) || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const qty = p => p.variants.reduce((a, v) => a + (Number(v.qty) || 0), 0);
+const resList = p => p.reservations || (p.reservations = []);
+const reservedOf = (p, vid) => resList(p).filter(r => r.variantId === vid).reduce((a, r) => a + r.count, 0);
+const reservedAll = p => resList(p).reduce((a, r) => a + r.count, 0);
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+/* ---------- Liste ---------- */
+function render() {
+  const q = $('#search').value.trim().toLowerCase();
+  let list = products.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  if (q) list = list.filter(p => [p.name, p.category, p.note, ...p.variants.flatMap(v => [v.colorName, v.size]), ...resList(p).map(r => r.name)]
+    .join(' ').toLowerCase().includes(q));
+  if (filter === 'low') list = list.filter(p => { const n = qty(p); return n > 0 && n <= lowLimit; });
+  if (filter === 'out') list = list.filter(p => qty(p) === 0);
+  if (filter === 'res') list = list.filter(p => reservedAll(p) > 0);
+
+  $('#grid').innerHTML = list.map(p => {
+    const n = qty(p);
+    const cls = n === 0 ? 'out' : n <= lowLimit ? 'low' : '';
+    const colors = [...new Set(p.variants.map(v => v.color))].slice(0, 8);
+    return `<div class="card" data-id="${p.id}">
+      <div class="thumb">${p.photo ? `<img src="${p.photo}" alt="">` : '📦'}</div>
+      <div class="info">
+        <div class="name">${esc(p.name) || 'Ohne Namen'}</div>
+        <div class="row"><span class="price">${euro(p.price)}</span><span class="badge ${cls}">${n} Stk.</span></div>
+        ${reservedAll(p) ? `<div class="row"><span></span><span class="badge res">🔖 ${reservedAll(p)} reserviert</span></div>` : ''}
+        <div class="dots">${colors.map(c => `<span class="dot" style="background:${esc(c)}"></span>`).join('')}</div>
+      </div></div>`;
+  }).join('');
+  $('#empty').style.display = products.length ? 'none' : 'block';
+
+  const last = Number(safeGet('lastBackup') || 0), lastChange = Math.max(0, ...products.map(p => p.updated || 0));
+  const days = last ? Math.floor((Date.now() - last) / 864e5) : null;
+  const needBackup = products.length && lastChange > last && (!last || Date.now() - last > 2 * 864e5);
+  $('#backupBar').style.display = needBackup ? 'flex' : 'none';
+  $('#backupText').textContent = last ? `Letztes Backup vor ${days} Tag${days === 1 ? '' : 'en'}` : 'Noch kein Backup gemacht';
+  $('#statProducts').textContent = products.length;
+  $('#statPieces').textContent = products.reduce((a, p) => a + qty(p), 0);
+  $('#statValue').textContent = euro(products.reduce((a, p) => a + qty(p) * (Number(p.price) || 0), 0));
+  $('#catList').innerHTML = [...new Set(products.map(p => p.category).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('');
+}
+
+/* ---------- Sheets ---------- */
+function openSheet(id) { $('#bg').classList.add('open'); $(id).classList.add('open'); $(id).scrollTop = 0; }
+function closeSheets() { document.querySelectorAll('.sheet, .sheet-bg').forEach(e => e.classList.remove('open')); }
+$('#bg').onclick = closeSheets;
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => {
+  if (b.closest('#editSheet') && detailId) { $('#editSheet').classList.remove('open'); openDetail(detailId); }
+  else closeSheets();
+});
+
+/* ---------- Detail mit +/- ---------- */
+function openDetail(id) {
+  detailId = id;
+  const p = products.find(x => x.id === id); if (!p) return;
+  const n = qty(p);
+  $('#detailBody').innerHTML = `
+    <div class="detail-img">${p.photo ? `<img src="${p.photo}" alt="">` : '📦'}</div>
+    <div class="detail-title"><h3>${esc(p.name) || 'Ohne Namen'}</h3><span class="price">${euro(p.price)}</span></div>
+    <div class="muted">${esc(p.category || '')}${p.category && p.note ? ' · ' : ''}${esc(p.note || '')}</div>
+    ${p.variants.length ? p.variants.map((v, i) => `
+      <div class="vrow">
+        <span class="sw" style="background:${esc(v.color)}"></span>
+        <div class="vt"><b>${esc(v.colorName || 'Farbe')}</b><span class="muted">${esc(v.size || '–')}${reservedOf(p, v.id) ? ` · <span style="color:#d97706">${reservedOf(p, v.id)} reserviert</span>` : ''}</span></div>
+        <div class="stepper">
+          <button data-step="-1" data-i="${i}" aria-label="weniger">−</button>
+          <span class="n ${v.qty == 0 ? 'zero' : ''}">${v.qty}</span>
+          <button data-step="1" data-i="${i}" aria-label="mehr">+</button>
+        </div>
+      </div>`).join('') : '<p class="muted">Keine Varianten. Tippe auf Bearbeiten.</p>'}
+    ${p.variants.length ? '<button class="res-btn" id="resOpen">🔖 Reservieren</button>' : ''}
+    ${resList(p).length ? '<div class="sec">Reservierungen</div>' + resList(p).map(r => {
+      const v = p.variants.find(x => x.id === r.variantId) || {};
+      return `<div class="resv">
+        <div class="rt"><b>${esc(r.name)}</b><b>${r.count} Stk.</b></div>
+        <div class="muted">${esc(v.colorName || '')} ${esc(v.size || '')} · ${new Date(r.date).toLocaleDateString('de-DE')}${r.note ? ' · ' + esc(r.note) : ''}</div>
+        <div class="ra"><button class="sold" data-sold="${r.id}">✓ Verkauft</button><button class="cancel" data-cancel="${r.id}">Stornieren</button></div>
+      </div>`; }).join('') : ''}
+    <div class="total-line"><span>Gesamt</span><b>${n} Stk. · ${euro(n * (Number(p.price) || 0))}</b></div>
+    ${reservedAll(p) ? `<div class="total-line" style="border:0;padding-top:0"><span>Davon frei</span><b>${n - reservedAll(p)} Stk.</b></div>` : ''}`;
+  $('#resOpen') && ($('#resOpen').onclick = () => openReserve(p));
+  $('#detailBody').querySelectorAll('[data-sold]').forEach(b => b.onclick = async () => {
+    const r = resList(p).find(x => x.id === b.dataset.sold);
+    const v = p.variants.find(x => x.id === r.variantId);
+    if (!confirm(`${r.count} Stk. an ${r.name} verkauft? Der Bestand wird um ${r.count} verringert.`)) return;
+    if (v) v.qty = Math.max(0, (Number(v.qty) || 0) - r.count);
+    p.reservations = resList(p).filter(x => x !== r); p.updated = Date.now();
+    await put(p); openDetail(id); render(); toast('Als verkauft gebucht');
+  });
+  $('#detailBody').querySelectorAll('[data-cancel]').forEach(b => b.onclick = async () => {
+    const r = resList(p).find(x => x.id === b.dataset.cancel);
+    if (!confirm(`Reservierung von ${r.name} stornieren?`)) return;
+    p.reservations = resList(p).filter(x => x !== r); p.updated = Date.now();
+    await put(p); openDetail(id); render(); toast('Storniert');
+  });
+  $('#detailBody').querySelectorAll('[data-step]').forEach(b => b.onclick = async () => {
+    const v = p.variants[b.dataset.i];
+    v.qty = Math.max(0, (Number(v.qty) || 0) + Number(b.dataset.step));
+    p.updated = Date.now();
+    if (navigator.vibrate) navigator.vibrate(10);
+    await put(p); openDetail(id); render();
+  });
+  openSheet('#detailSheet');
+}
+$('#grid').onclick = e => { const c = e.target.closest('.card'); if (c) openDetail(c.dataset.id); };
+$('#editBtn').onclick = () => { $('#detailSheet').classList.remove('open'); openEdit(products.find(p => p.id === detailId)); };
+
+/* ---------- Formular ---------- */
+function openEdit(p) {
+  editing = p ? JSON.parse(JSON.stringify(p)) : { id: uid(), name: '', price: '', category: '', note: '', photo: '', variants: [] };
+  if (!p) editing.variants.push({ id: uid(), color: '#000000', colorName: 'Schwarz', size: '', qty: 1 });
+  $('#editTitle').textContent = p ? 'Bearbeiten' : 'Neues Produkt';
+  $('#fName').value = editing.name; $('#fPrice').value = editing.price;
+  $('#fCat').value = editing.category || ''; $('#fNote').value = editing.note || '';
+  $('#deleteBtn').style.display = p ? 'block' : 'none';
+  if (!p) detailId = null;
+  renderPhoto(); renderVariants();
+  openSheet('#editSheet');
+}
+function renderPhoto() {
+  $('#photoPick').innerHTML = editing.photo ? `<img src="${editing.photo}" alt="">`
+    : '<div class="hint">📷</div><div>Foto aufnehmen oder wählen</div>';
+}
+function renderVariants() {
+  $('#variantList').innerHTML = editing.variants.map((v, i) => `
+    <div class="variant-edit" data-i="${i}">
+      <input type="color" value="${esc(v.color)}" data-k="color">
+      <input placeholder="Farbe" value="${esc(v.colorName)}" data-k="colorName">
+      <input placeholder="Größe" value="${esc(v.size)}" data-k="size" list="sizeList">
+      <input type="number" inputmode="numeric" min="0" placeholder="Anz." value="${esc(v.qty)}" data-k="qty">
+      <button class="del" data-del="${i}" aria-label="Variante löschen">✕</button>
+    </div>`).join('') + `<datalist id="sizeList">${SIZES.map(s => `<option value="${s}">`).join('')}</datalist>`;
+  $('#variantList').querySelectorAll('input').forEach(inp => inp.oninput = () => {
+    const v = editing.variants[inp.closest('.variant-edit').dataset.i];
+    v[inp.dataset.k] = inp.dataset.k === 'qty' ? Math.max(0, parseInt(inp.value) || 0) : inp.value;
+    if (inp.dataset.k === 'color' && COLOR_NAMES[inp.value]) {
+      v.colorName = COLOR_NAMES[inp.value];
+      inp.parentElement.querySelector('[data-k=colorName]').value = v.colorName;
+    }
+  });
+  $('#variantList').querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    editing.variants.splice(b.dataset.del, 1); renderVariants();
+  });
+  // Schnell: alle Größen für die letzte Farbe anlegen
+  const last = editing.variants[editing.variants.length - 1];
+  $('#sizeChips').innerHTML = last ? `<span class="muted" style="width:100%">Schnell Größen für „${esc(last.colorName || 'Farbe')}“ anlegen:</span>` +
+    ['S–XL', 'S–3XL', 'XS–3XL'].map(r => `<button class="chip" data-range="${r}">${r}</button>`).join('') : '';
+  $('#sizeChips').querySelectorAll('[data-range]').forEach(b => b.onclick = () => {
+    const sizes = { 'S–XL': ['S','M','L','XL'], 'S–3XL': ['S','M','L','XL','XXL','3XL'], 'XS–3XL': ['XS','S','M','L','XL','XXL','3XL'] }[b.dataset.range];
+    const base = editing.variants[editing.variants.length - 1];
+    const rest = editing.variants.filter(v => !(v.color === base.color && v.colorName === base.colorName));
+    editing.variants = rest.concat(sizes.map(s => ({ id: uid(), color: base.color, colorName: base.colorName, size: s, qty: 0 })));
+    renderVariants();
+  });
+}
+$('#addVariant').onclick = () => {
+  const last = editing.variants[editing.variants.length - 1];
+  editing.variants.push({ id: uid(), color: last ? last.color : '#000000', colorName: last ? last.colorName : 'Schwarz', size: '', qty: 0 });
+  renderVariants();
+  const inputs = $('#variantList').querySelectorAll('[data-k=size]'); inputs[inputs.length - 1]?.focus();
+};
+$('#photoPick').onclick = () => $('#photoInput').click();
+$('#photoInput').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  editing.photo = await shrink(f, 900); renderPhoto(); e.target.value = '';
+};
+function shrink(file, max) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = rej; img.src = url;
+  });
+}
+$('#saveBtn').onclick = async () => {
+  editing.name = $('#fName').value.trim();
+  editing.price = $('#fPrice').value === '' ? 0 : Number($('#fPrice').value);
+  editing.category = $('#fCat').value.trim();
+  editing.note = $('#fNote').value.trim();
+  if (!editing.name) { toast('Bitte einen Namen eingeben'); $('#fName').focus(); return; }
+  editing.reservations = resList(editing).filter(r => editing.variants.some(v => v.id === r.variantId));
+  editing.updated = Date.now();
+  await put(editing);
+  const i = products.findIndex(p => p.id === editing.id);
+  if (i >= 0) products[i] = editing; else products.push(editing);
+  render(); toast('Gespeichert');
+  $('#editSheet').classList.remove('open'); openDetail(editing.id);
+};
+$('#deleteBtn').onclick = async () => {
+  if (!confirm('Dieses Produkt wirklich löschen?')) return;
+  await del(editing.id);
+  products = products.filter(p => p.id !== editing.id);
+  detailId = null; closeSheets(); render(); toast('Gelöscht');
+};
+
+/* ---------- Reservieren ---------- */
+let resProduct = null, resCount = 1;
+function freeOf(p, vid) { const v = p.variants.find(x => x.id === vid); return Math.max(0, (Number(v?.qty) || 0) - reservedOf(p, vid)); }
+function openReserve(p) {
+  resProduct = p; resCount = 1;
+  $('#rVariant').innerHTML = p.variants.map(v => `<option value="${v.id}">${esc(v.colorName || 'Farbe')} ${esc(v.size || '')} (${freeOf(p, v.id)} frei)</option>`).join('');
+  const firstFree = p.variants.find(v => freeOf(p, v.id) > 0); if (firstFree) $('#rVariant').value = firstFree.id;
+  $('#rName').value = ''; $('#rNote').value = '';
+  updRes();
+  $('#detailSheet').classList.remove('open'); openSheet('#resSheet');
+}
+function updRes() {
+  const free = freeOf(resProduct, $('#rVariant').value);
+  $('#rFree').textContent = `${free} frei`;
+  $('#rCount').textContent = resCount;
+  $('#rCount').classList.toggle('zero', resCount > free);
+}
+$('#rVariant').onchange = updRes;
+$('#rMinus').onclick = () => { resCount = Math.max(1, resCount - 1); updRes(); };
+$('#rPlus').onclick = () => { resCount++; updRes(); };
+$('#resCancel').onclick = () => { $('#resSheet').classList.remove('open'); openDetail(resProduct.id); };
+$('#resSave').onclick = async () => {
+  const name = $('#rName').value.trim();
+  if (!name) { toast('Bitte eingeben, für wen'); $('#rName').focus(); return; }
+  const vid = $('#rVariant').value;
+  if (resCount > freeOf(resProduct, vid) && !confirm('Mehr reserviert als frei ist. Trotzdem speichern?')) return;
+  resList(resProduct).push({ id: uid(), variantId: vid, name, count: resCount, note: $('#rNote').value.trim(), date: Date.now() });
+  resProduct.updated = Date.now();
+  await put(resProduct); render(); toast('Reserviert');
+  $('#resSheet').classList.remove('open'); openDetail(resProduct.id);
+};
+
+/* ---------- Oben ---------- */
+$('#addBtn').onclick = () => openEdit(null);
+$('#search').oninput = render;
+$('#filters').onclick = e => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  filter = b.dataset.f;
+  document.querySelectorAll('#filters .chip').forEach(c => c.classList.toggle('active', c === b));
+  render();
+};
+$('#menuBtn').onclick = () => { $('#lowLimit').value = lowLimit; openSheet('#menuSheet'); };
+$('#lowLimit').onchange = e => { lowLimit = Math.max(0, parseInt(e.target.value) || 0); safeSet('lowLimit', lowLimit); render(); };
+
+/* ---------- Backup ---------- */
+$('#exportBtn').onclick = () => {
+  const blob = new Blob([JSON.stringify({ app: 'mein-lager', version: 1, date: new Date().toISOString(), products })], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `lager-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  safeSet('lastBackup', Date.now()); render();
+  toast('Backup gespeichert (Ordner Downloads)');
+};
+$('#backupNow').onclick = () => $('#exportBtn').click();
+$('#importBtn').onclick = () => $('#importInput').click();
+$('#importInput').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!Array.isArray(data.products)) throw 0;
+    if (!confirm(`${data.products.length} Produkte laden? Gleiche Produkte werden überschrieben.`)) return;
+    for (const p of data.products) await put(p);
+    products = await getAll(); render(); closeSheets(); toast('Backup geladen');
+  } catch { toast('Datei konnte nicht gelesen werden'); }
+  e.target.value = '';
+};
+
+/* ---------- Start ---------- */
+(async () => {
+  try { await openDB(); products = await getAll(); }
+  catch { toast('Speicher nicht verfügbar'); }
+  render();
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      const ok = (await navigator.storage.persisted()) || (await navigator.storage.persist());
+      $('#storageInfo').textContent = ok ? '🔒 Speicher geschützt: Der Browser löscht deine Daten nicht automatisch.'
+        : '⚠️ Speicher nicht geschützt. Tipp: App über „Zum Startbildschirm“ installieren und Backups machen.';
+    }
+  } catch {}
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
